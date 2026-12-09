@@ -47,9 +47,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.9" # match Oracle Linux 9 system Python
+          python-version: "3.12"
       - run: pip install ruff
-      - run: ruff check app scripts
+      # The VM runs Oracle Linux 9's Python 3.9; lint against that target.
+      - run: ruff check --target-version py39 app scripts
       - run: python -m py_compile app/app.py app/health_reporter.py scripts/watch.py
 
   secrets:
