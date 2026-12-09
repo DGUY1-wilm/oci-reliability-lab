@@ -1,0 +1,8 @@
+watching http://<public_ip>:8080/health every 2.0s -> results/watch-all.csv
+22:57:38Z  UP    (http 200, 343 ms)
+22:58:01Z  DOWN  (http no response)
+23:02:22Z  UP    (http 200, 2125 ms)  outage lasted ~261s
+23:13:00Z  DOWN  (http 503)
+23:18:14Z  UP    (http 200, 78 ms)  outage lasted ~314s
+23:24:03Z  DOWN  (http no response)
+23:34:16Z  UP    (http 200, 47 ms)  outage lasted ~613s

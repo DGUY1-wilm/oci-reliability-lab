@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+# OCIDs are identifiers, not secrets, but keep the real file out of git anyway.
+# The API key itself stays in ~/.oci/ and is referenced by ~/.oci/config only.
+
+tenancy_ocid     = "ocid1.tenancy.oc1..aaaa..."
+compartment_ocid = "ocid1.compartment.oc1..aaaa..."
+region           = "us-chicago-1" # your HOME region
+oci_profile      = "DEFAULT"
+
+ssh_public_key_path = "~/.ssh/oci_lab.pub"
+admin_cidr          = "203.0.113.10/32" # (Invoke-RestMethod https://ifconfig.me/ip) + "/32"
+alert_email         = "you@example.com"
+
+# Fallback if A1 says "Out of host capacity" in every AD:
+# instance_shape = "VM.Standard.E2.1.Micro"
+# ad_index       = 1

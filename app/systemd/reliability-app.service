@@ -1,0 +1,39 @@
+[Unit]
+Description=OCI Reliability Lab web app (gunicorn + Flask)
+After=network-online.target
+Wants=network-online.target
+# Crash-loop guard: more than 5 starts in 60 s -> unit enters 'failed' and stops
+# restarting (so a broken deploy doesn't spin forever). Alarms catch that state.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=appsvc
+Group=appsvc
+WorkingDirectory=/opt/reliability-app
+Environment=APP_VERSION=1.0.0
+Environment=APP_DATA_DIR=/var/lib/reliability-app
+ExecStart=/opt/reliability-app/venv/bin/gunicorn --config /opt/reliability-app/gunicorn.conf.py app:app
+
+# Self-healing: restart on crash, OOM kill, or signal. A clean 'systemctl stop'
+# is NOT restarted (that is an operator decision).
+Restart=always
+RestartSec=2
+
+# systemd creates /var/lib/reliability-app owned by appsvc
+StateDirectory=reliability-app
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

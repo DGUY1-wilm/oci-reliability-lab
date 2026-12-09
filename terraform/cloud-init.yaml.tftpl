@@ -1,0 +1,59 @@
+#cloud-config
+# Rendered by Terraform (templatefile). Files are passed base64-encoded so YAML
+# indentation can never corrupt them. Debug on the VM with:
+#   sudo cat /var/log/cloud-init-output.log
+#   cloud-init status --long
+
+# On the 1 GB E2.1.Micro fallback, add 2 GB swap before dnf/pip run so they
+# don't get OOM-killed. Skipped on A1 (6 GB). Guarded so reboots are no-ops.
+bootcmd:
+  - [bash, -c, "if [ $(awk '/MemTotal/{print $2}' /proc/meminfo) -lt 2000000 ] && [ ! -f /swapfile ]; then fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi"]
+
+packages:
+  - python3
+  - python3-pip
+
+write_files:
+  - path: /opt/reliability-app/app.py
+    encoding: b64
+    permissions: "0644"
+    content: ${app_py}
+  - path: /opt/reliability-app/health_reporter.py
+    encoding: b64
+    permissions: "0755"
+    content: ${reporter_py}
+  - path: /opt/reliability-app/gunicorn.conf.py
+    encoding: b64
+    permissions: "0644"
+    content: ${gunicorn_conf}
+  - path: /opt/reliability-app/requirements.txt
+    encoding: b64
+    permissions: "0644"
+    content: ${requirements}
+  - path: /etc/systemd/system/reliability-app.service
+    encoding: b64
+    permissions: "0644"
+    content: ${app_unit}
+  - path: /etc/systemd/system/health-reporter.service
+    encoding: b64
+    permissions: "0644"
+    content: ${reporter_unit}
+  - path: /etc/systemd/system/health-reporter.timer
+    encoding: b64
+    permissions: "0644"
+    content: ${reporter_timer}
+
+runcmd:
+  # Unprivileged service account; code in /opt stays root-owned (read-only to the app).
+  - useradd --system --no-create-home --shell /sbin/nologin appsvc
+  - python3 -m venv /opt/reliability-app/venv
+  - /opt/reliability-app/venv/bin/pip install --quiet --upgrade pip
+  - /opt/reliability-app/venv/bin/pip install --quiet -r /opt/reliability-app/requirements.txt
+  # Host firewall (firewalld is on by default in Oracle Linux). The VCN security
+  # list is the second layer; traffic must pass BOTH.
+  - firewall-cmd --permanent --add-port=${app_port}/tcp
+  - firewall-cmd --reload
+  - systemctl daemon-reload
+  - systemctl enable --now reliability-app.service
+  - systemctl enable --now health-reporter.timer
+  - echo "reliability-lab bootstrap finished at $(date -u +%FT%TZ)" > /var/log/reliability-lab-bootstrap.done

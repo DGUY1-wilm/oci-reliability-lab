@@ -1,0 +1,55 @@
+# ---- Terraform ----
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+# Real variable files (OCIDs, your IP, your email). Only the example is committed.
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+# NOTE: .terraform.lock.hcl IS committed (pins provider versions).
+
+# ---- OCI credentials: never commit ----
+.oci/
+oci_config
+config.oci
+*.pem
+*.key
+*_api_key*
+*.p12
+
+# ---- SSH keys ----
+id_*
+oci_lab
+oci_lab.pub
+*.ppk
+
+# ---- Env / misc secrets ----
+.env
+.env.*
+*.secret
+
+# ---- Python ----
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# ---- Lint caches ----
+.ruff_cache/

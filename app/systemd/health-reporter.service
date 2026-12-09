@@ -1,0 +1,16 @@
+[Unit]
+Description=Probe the app and publish custom metrics to OCI Monitoring
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=appsvc
+Group=appsvc
+Environment=APP_DATA_DIR=/var/lib/reliability-app
+ExecStart=/opt/reliability-app/venv/bin/python /opt/reliability-app/health_reporter.py
+TimeoutStartSec=45
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
