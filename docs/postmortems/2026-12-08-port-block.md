@@ -1,79 +1,55 @@
-# Postmortem: App unreachable for ~10 minutes, no alert fired
+# Postmortem: app unreachable for 10 minutes, no alarm fired
 
-> This incident was injected deliberately (experiment 3). The timings are measured, not estimated.
+This outage was caused on purpose (test 3). All times were measured.
 
 | | |
 |---|---|
 | **Date** | 2026-12-08 |
-| **Duration (user-visible)** | 613 s (~10 min 13 s), 23:24:03 → 23:34:16 UTC |
-| **Impact** | 100% of external requests to :8080 timed out. Error budget spent: ~10.2 min of 216 min/30 d (**~4.7%**) |
-| **Detection** | **None by alerting.** Seen only by the external watcher (`scripts/watch.py`) |
-| **Severity** | SEV2 (full outage of a non-critical service) |
-| **Status** | Resolved |
+| **Outage** | 613 seconds (about 10 minutes) |
+| **Impact** | Nobody could reach the app. Used about 4.7% of the monthly downtime budget |
+| **Caught by** | The outside check on a laptop (`scripts/watch.py`). **No alarm fired** |
+| **Status** | Access restored. The monitoring gap is still open |
 
-## Summary
+## What happened
 
-A Terraform change (`app_port_open=false`) removed the ingress rule for TCP 8080
-from the VCN security list. External clients couldn't reach the service for about 10
-minutes. The application and host were healthy the whole time. **None of the five
-alarms fired**, because the availability probe runs on the instance and calls
-`127.0.0.1`, which never crosses the security list.
+Port 8080 was closed in Oracle's firewall (the security list). The app and server stayed
+healthy, but no user could reach them. All five alarms stayed OK the whole time.
 
 ## Timeline (UTC)
 
 | Time | Event |
 |---|---|
-| 23:24:01 | `terraform apply -var app_port_open=false` completes (security list updated in 0 s) |
-| 23:24:03 | watch.py: first DOWN (no response). The change took effect within ~2 s |
-| 23:24:02 | On the VM, `curl 127.0.0.1:8080/health` = 200. The app is healthy, so the network path is the suspect |
-| 23:24 → 23:34 | Alarm states polled every 15 s. All five stayed **OK**. `app_health` stayed 1 |
-| 23:34:06 | Observation window ends. No alarm, no email |
-| 23:34:13 | `terraform apply` (default `app_port_open=true`) restores the rule (mitigation) |
-| 23:34:16 | watch.py: first UP (47 ms). Recovery took ~3 s after the apply |
+| 23:24:01 | Port 8080 closed with Terraform |
+| 23:24:03 | The outside check sees the app go down |
+| 23:24 to 23:34 | All five alarms stay OK, and the server still reports the app as healthy |
+| 23:34:13 | Port opened again with Terraform |
+| 23:34:16 | The app is reachable again |
 
-## Root cause
+## Why no alarm fired
 
-The 8080 ingress rule was removed from the security list. In a real environment
-this could come from a bad merge, a manual console edit, or a variable mistake. Here
-it was deliberate.
-
-## Why we didn't detect it
-
-- The availability SLI is measured **from inside the failure domain**. It answers
-  "is the process healthy?", not "can a user reach it?"
-- A probe that shares fate with the thing it watches can't see failures in the
-  layers between it and the user: security list, route table, internet gateway,
-  public IP, DNS.
-- So the SLI read 100% during a real 100% outage. The SLO report would have overstated
-  availability for this period.
-- The same gap shows up in latency. The on-box probe measured ~9 ms, while users
-  (laptop → Ashburn) saw a p95 of 93 ms.
+The health check runs on the server and calls the app directly, so it never crosses the
+firewall that users go through. It answers "is the app running?", not "can users reach it?"
 
 ## What went well
 
-- Infrastructure as code made mitigation one command (~3 s to recover), and `terraform plan`
-  showed exactly what had changed.
-- The runbook's "Site down, but every alarm is green" section pointed straight
-  at the network path.
-- `terraform plan` before injecting confirmed the change touched only the security
-  list, not the instance.
+- One Terraform command fixed it, and the app was back in about 3 seconds.
+- The [runbook](../runbook.md#site-down-but-every-alarm-is-green) already pointed to the network for this situation.
 
-## What went poorly
+## What went badly
 
-- Detection depended on a human happening to watch an external tool.
-- No signal fires when a security list changes.
+- The outage was only noticed because someone was watching the outside check.
+- Nothing sends an alert when a firewall rule changes.
 
 ## Action items
 
-| # | Action | Type | Status |
-|---|---|---|---|
-| 1 | Add an external probe (outside the VCN) that publishes `external_health`. Make it the availability SLI source. | Detect | Open |
-| 2 | Alarm on `external_health` with the same 2-min pending duration | Detect | Open |
-| 3 | OCI Events rule on `UpdateSecurityList` → Notifications topic | Detect | Open |
-| 4 | Post `terraform plan` to PRs in CI; flag any ingress rule removal for review | Prevent | Open |
-| 5 | Recompute lab-week availability from `results/run1-2026-12-08/watch-all.csv` instead of `app_health` | Measure | Done (see experiments.md) |
+| # | Action | Status |
+|---|---|---|
+| 1 | Add a health check that runs outside the server | Open |
+| 2 | Send an alert when that check fails for 2 minutes | Open |
+| 3 | Send an alert when a firewall rule changes | Open |
+| 4 | Review firewall changes before they go live | Open |
+| 5 | Measure availability from the [outside check's data](../../results/run1-2026-12-08/watch-all.csv) | Done |
 
-## Lessons
+## Lesson
 
-Measure availability from where users are. An internal health check tells you
-whether the process works, not whether the service is up.
+Check the app from where users are. A check on the server only shows that the app is running.
