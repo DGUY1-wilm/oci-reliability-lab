@@ -87,14 +87,13 @@ terraform apply tfplan
 
 Then:
 1. **Confirm the subscription email** from OCI Notifications. Without this, no alerts arrive.
-2. Wait ~5 minutes for cloud-init, then:
+2. Configure the server with Ansible (next section), then verify:
    ```powershell
    curl.exe -s http://<public_ip>:8080/health
    ssh -i $HOME\.ssh\oci_lab opc@<public_ip>
    ```
 3. On the VM:
    ```bash
-   cloud-init status --long
    systemctl status reliability-app health-reporter.timer
    journalctl -u health-reporter -n 5     # expect "failed_metrics=0"
    ```
@@ -102,6 +101,33 @@ Then:
    `reliability-lab`, namespace `reliability_lab`: `app_health` should be 1.
    Allow a few minutes for new IAM policies to take effect.
 5. Console → Monitoring → Alarm definitions: 5 alarms, all **OK**.
+
+## 6. Configure the server with Ansible
+
+Terraform builds the infrastructure; Ansible installs and configures the app.
+Ansible needs Linux, so on Windows run it from Ubuntu under WSL
+(`wsl --install -d Ubuntu`). One-time setup, inside Ubuntu as root:
+
+```bash
+apt-get update && apt-get install -y python3-venv openssh-client
+python3 -m venv /opt/ansible && /opt/ansible/bin/pip install ansible-core
+ln -sf /opt/ansible/bin/ansible* /usr/local/bin/
+ansible-galaxy collection install -r ansible/requirements.yml
+# SSH rejects keys with open permissions, so copy the key out of /mnt/c
+install -d -m 700 ~/.ssh
+install -m 600 /mnt/c/Users/<you>/.ssh/oci_lab ~/.ssh/oci_lab
+```
+
+Copy `ansible/inventory.ini.example` to `ansible/inventory.ini` (gitignored), set
+the IP from `terraform output -raw public_ip`, then from the repo root:
+
+```bash
+ansible-playbook -i ansible/inventory.ini ansible/playbook.yml
+```
+
+Run it again and it should report `changed=0`. To ship an app or config change, edit
+the file and re-run the playbook; the server is updated in place. Add
+`--check --diff` to preview a change first.
 
 ## Troubleshooting
 

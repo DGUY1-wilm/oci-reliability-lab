@@ -4,7 +4,10 @@ A small Python web service on Oracle Cloud Infrastructure's **Always Free** tier
 built to practice the SRE loop end to end: **define reliability → measure it →
 alert on it → break it on purpose → recover → write it up.**
 
-Everything is provisioned with Terraform. There are no API keys on the VM, and the lab is designed to cost $0.
+Terraform builds the infrastructure and Ansible configures the server. There are no API keys on the VM, and the lab is designed to cost $0.
+
+**AI assistance:** built with help from Claude Code (code, scripts and documentation).
+Every result here was measured on a real deployment.
 
 > **Scope:** this is one VM in one availability domain with synthetic
 > traffic. It shows IaC, Linux service management, SLO thinking, OCI
@@ -15,6 +18,9 @@ Everything is provisioned with Terraform. There are no API keys on the VM, and t
 ## Architecture
 
 ```
+ Laptop ── terraform ──► OCI API (network, VM, IAM, alarms)
+        └─ ansible ────► SSH to the VM (packages, app, firewalld, systemd)
+
             Internet
                │
         ┌──────┴───────┐   Security list: 22 from admin /32 only, 8080 from anywhere
@@ -35,11 +41,24 @@ Everything is provisioned with Terraform. There are no API keys on the VM, and t
 | Path | What |
 |---|---|
 | `terraform/` | VCN, IGW, route table, security list, subnet, instance, dynamic group + least-privilege policy, alarms, topic, budget |
-| `terraform/cloud-init.yaml.tftpl` | Installs the app, venv, firewalld rule, systemd units |
+| `terraform/cloud-init.yaml` | First boot only: adds swap on the 1 GB shape |
+| `ansible/` | Playbook that installs the app, venv, service account, firewalld rule and systemd units, then checks health |
 | `app/` | Flask app, health reporter, gunicorn config, systemd units |
 | `chaos/` | Failure injection scripts |
 | `scripts/watch.py` | Laptop-side watcher that measures user-visible outages |
 | `docs/` | [Setup](docs/setup.md) · [Runbook](docs/runbook.md) · [Experiments](docs/experiments.md) · [Postmortem](docs/postmortems/) · [Issues and fixes](docs/issues-and-fixes.md) |
+
+### Why Terraform and Ansible
+
+The first version did all server setup in cloud-init, which runs once at first boot,
+so any app or config change meant replacing the instance. That setup now lives in an
+Ansible playbook:
+
+- **Changes apply in place.** Edit a file, re-run the playbook, and the app restarts only if something changed.
+- **Re-runs are safe.** With nothing to change, a run reports `changed=0`.
+- **Failures are visible.** A run stops at the failing task, and it ends by checking `/health`.
+
+The cost is a second tool, a Linux control node, and SSH access from it to the VM.
 
 ### Capacity note
 
@@ -75,9 +94,9 @@ outage *spends* budget, and that's how experiments get scheduled.
 
 ### Why these numbers
 
-- **99.5%, not 99.9%:** one VM, one AD, no redundancy. A single re-provision
-  (cloud-init takes ~5 min) plus a patch reboot would use most of a 99.9% budget
-  (43 min/month). A target the architecture can't meet just trains you to ignore alerts.
+- **99.5%, not 99.9%:** one VM, one AD, no redundancy. One rebuild (the
+  first Ansible run alone took ~10 min) plus one reboot (~3 min) would use about 30%
+  of a 99.9% budget (43 min/month) before anything had actually gone wrong. A target the architecture can't meet just trains you to ignore alerts.
 - **300 ms:** the endpoint does almost nothing, so normal probe latency should be
   a few ms. 300 ms leaves headroom and still catches real degradation
   (CPU starvation, disk I/O stalls).
@@ -120,6 +139,19 @@ Run 2026-12-08 on the E2.1.Micro. TTD = injection → alarm FIRING; outage measu
 | 2b | Disk to 100% | app-unhealthy alarm | 5 m 10 s | 314 s failing health check | Health check failed (ENOSPC) while `GET /` still returned 200; alarm flapped after recovery |
 | 3 | Remove 8080 ingress rule | **nothing** | not detected | 613 s | **Blind spot:** on-box probe stayed healthy during a full outage |
 
+### After moving to Ansible
+
+Re-tested 2026-12-22 (UTC) on a new VM. Details:
+[docs/experiments.md](docs/experiments.md#second-session-ansible-configured-server).
+
+| Test | Result | Outage |
+|---|---|---|
+| Re-run the playbook with no changes | `changed=0` in 1 m 23 s | none |
+| Ship version 1.1.0 in place | Only the unit file changed and the app restarted | ~7 s |
+| Reboot the VM | App and monitoring came back on their own | 181 s |
+| SIGKILL app | Restarted in ~3 s, no page | not seen externally |
+| `systemctl stop` | app-unhealthy fired after ~5 m 45 s; healthy 2 s after start | 349 s |
+
 ### Alert evidence
 
 **Experiment 1b:** the app was stopped at 22:57:57 UTC. The critical alert
@@ -154,7 +186,27 @@ Postmortem: [2026-12-08 port block, no alert fired](docs/postmortems/2026-12-08-
 - The probe is inside the blast radius (see experiment 3).
 - Synthetic traffic only. Results come from a short test session, not 30 days of users.
 - Terraform state is local (fine for one operator, wrong for a team).
-- No config management after boot: changing the app means replacing the instance.
+- Ansible is run by hand from one laptop, so nothing corrects drift between runs.
+
+## Verify
+
+```bash
+curl http://<public_ip>:8080/         # 200, JSON with service, version, host, time
+curl http://<public_ip>:8080/health   # 200, "status": "ok"
+ansible-playbook -i ansible/inventory.ini ansible/playbook.yml   # re-run: changed=0
+```
+
+On the VM: `systemctl status reliability-app health-reporter.timer`, and
+`journalctl -u health-reporter -n 5` should show `failed_metrics=0`.
+
+## Clean up
+
+```bash
+cd terraform
+terraform destroy
+```
+
+Then check in the console that Compute → Instances and Block Storage → Boot Volumes are empty.
 
 ## Run it yourself
 

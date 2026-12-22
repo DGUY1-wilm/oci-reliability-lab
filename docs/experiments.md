@@ -72,6 +72,35 @@ Raw data: [`results/watch-all.csv`](../results/watch-all.csv),
   downtime, about **6.7% of the 216-minute monthly budget**. Counting 2b's failing health
   check too gives about 19.8 min (9.2%).
 
+## Second session: Ansible-configured server
+
+Run on 2026-12-22 (UTC) on a freshly built `VM.Standard.E2.1.Micro` configured by
+`ansible/playbook.yml`. No hypotheses were written down beforehand for this session.
+Raw data: [`ansible-runs.log`](../results/ansible-runs.log),
+[`reboot-test.log`](../results/reboot-test.log),
+[`recovery-tests.log`](../results/recovery-tests.log),
+[`watch-2026-12-22.csv`](../results/watch-2026-12-22.csv).
+
+| Test | Result | External outage |
+|---|---|---|
+| First complete playbook run | ok=15, changed=12, failed=0 in 10 m 05 s | n/a |
+| Second run, nothing changed | **changed=0** in 1 m 23 s | none |
+| Version bump 1.0.0 → 1.1.0 in place | changed=2 (unit file, app restart) | ~7 s |
+| `sudo reboot` | App and reporter came back with no manual step | 181 s |
+| SIGKILL | systemd restarted it in ~3 s, no alarm | not seen |
+| `systemctl stop` | app-unhealthy FIRING after ~5 m 45 s; healthy 2 s after `systemctl start` | 349 s |
+
+- **In-place updates still cost a restart.** With one instance, shipping a change means
+  a few seconds of downtime. Avoiding it would take a second instance behind a load balancer.
+- **The reboot raised no alarm** in the 5 minutes after the VM came back, even though users
+  were down for 3 minutes. The reporter was down too, so the metric was missing instead
+  of 0, and `heartbeat-missing` waits 5 minutes.
+- **Detection was slower than the first session** (~5 m 45 s against 4 m 18 s). The
+  reporter had sent `app_health=0` every minute since the stop, so the extra delay was in
+  alarm evaluation, not in the probe.
+- **Clock skew:** the laptop ran ~6 s ahead of the VM. Outages use one clock. Detection
+  time compares both, so it's accurate to within several seconds.
+
 ## Alert emails
 
 | Experiment | Alert | Screenshot |

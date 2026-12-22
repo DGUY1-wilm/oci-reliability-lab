@@ -1,0 +1,150 @@
+---
+# Configures the VM that Terraform built. Safe to re-run: a second run with no
+# file changes reports changed=0. App or config edits are applied in place,
+# without replacing the instance.
+- name: Configure the reliability lab server
+  hosts: app
+  become: true
+  gather_facts: false
+
+  vars:
+    ansible_ssh_pipelining: true
+    # Oracle Linux 9 system Python; the dnf and firewalld bindings live here.
+    ansible_python_interpreter: /usr/bin/python3
+    app_user: appsvc
+    app_dir: /opt/reliability-app
+    app_port: 8080
+
+  pre_tasks:
+    - name: Wait until SSH is reachable
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    # cloud-init creates the swap file; dnf and pip need it on the 1 GB shape.
+    - name: Wait for first-boot setup to finish
+      ansible.builtin.command: cloud-init status --wait
+      register: cloud_init
+      changed_when: false
+      failed_when: cloud_init.rc not in [0, 2]
+
+  tasks:
+    - name: Install Python packaging tools
+      ansible.builtin.dnf:
+        name:
+          - python3-pip
+          - python3-setuptools
+        state: present
+        # Only the repos these packages come from. Loading metadata for all six
+        # enabled repos is very slow on 1 GB of RAM.
+        disablerepo: "*"
+        enablerepo:
+          - ol9_baseos_latest
+          - ol9_appstream
+
+    - name: Create the unprivileged service account
+      ansible.builtin.user:
+        name: "{{ app_user }}"
+        system: true
+        create_home: false
+        shell: /sbin/nologin
+
+    # Code stays root-owned, so the app cannot modify itself.
+    - name: Create the application directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Copy the application files
+      ansible.builtin.copy:
+        src: "../app/{{ item.name }}"
+        dest: "{{ app_dir }}/{{ item.name }}"
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { name: app.py, mode: "0644" }
+        - { name: gunicorn.conf.py, mode: "0644" }
+        - { name: requirements.txt, mode: "0644" }
+        - { name: health_reporter.py, mode: "0755" }
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Restart app
+
+    - name: Create the virtual environment with a current pip
+      ansible.builtin.pip:
+        name: pip>=23
+        virtualenv: "{{ app_dir }}/venv"
+        virtualenv_command: python3 -m venv
+
+    - name: Install Python requirements
+      ansible.builtin.pip:
+        requirements: "{{ app_dir }}/requirements.txt"
+        virtualenv: "{{ app_dir }}/venv"
+      notify: Restart app
+
+    - name: Install the app service unit
+      ansible.builtin.copy:
+        src: ../app/systemd/reliability-app.service
+        dest: /etc/systemd/system/reliability-app.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart app
+
+    - name: Install the health reporter units
+      ansible.builtin.copy:
+        src: "../app/systemd/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - health-reporter.service
+        - health-reporter.timer
+      notify: Restart reporter timer
+
+    # Second layer behind the VCN security list; traffic must pass both.
+    - name: Open the app port in firewalld
+      ansible.posix.firewalld:
+        port: "{{ app_port }}/tcp"
+        permanent: true
+        immediate: true
+        state: enabled
+
+    - name: Enable and start the services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop:
+        - reliability-app.service
+        - health-reporter.timer
+
+  post_tasks:
+    - name: Apply pending restarts before checking health
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check that the app reports healthy
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_port }}/health"
+      register: health
+      until: health.status == 200
+      retries: 10
+      delay: 3
+
+  handlers:
+    - name: Restart app
+      ansible.builtin.systemd_service:
+        name: reliability-app.service
+        state: restarted
+        daemon_reload: true
+
+    - name: Restart reporter timer
+      ansible.builtin.systemd_service:
+        name: health-reporter.timer
+        state: restarted
+        daemon_reload: true

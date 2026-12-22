@@ -66,6 +66,16 @@ with what caused them and how each was fixed.
 - **Side effect:** the `cpu-high` alarm fired once during setup (22:53 UTC) while
   packages were installing, then cleared. This was expected load, not a fault.
 
+### 7. Ansible's package step was very slow on the micro shape
+- **What went wrong:** the first playbook run sat on "Install Python packaging tools"
+  for more than 10 minutes.
+- **How it was diagnosed:** `/var/log/dnf.log` on the VM showed dnf loading metadata for
+  every enabled repo. `ol9_oci_included`, which the playbook doesn't need, took 6.5 minutes
+  by itself. Only about 500 MB of RAM was usable, so dnf was working out of swap.
+- **Fix:** stopped the run while it was still loading metadata, and limited the task to
+  the two repos it needs (`ol9_baseos_latest`, `ol9_appstream`). That run took 6.5 minutes
+  for the package step, and later runs took about 37 seconds using cached metadata.
+
 ## Found by the failure experiments
 
 Details are in [experiments.md](experiments.md).

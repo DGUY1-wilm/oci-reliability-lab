@@ -1,0 +1,67 @@
+===== SIGKILL (chaos/kill_service.sh crash) =====
+[2026-12-22T02:34:00Z] injecting failure: mode=crash
+[02:34:01] activating  http=000
+http=down
+[02:34:02] active  http=000
+http=down
+[02:34:03] active  http=200
+[02:34:04] active  http=200
+[02:34:05] active  http=200
+[02:34:06] active  http=200
+[02:34:07] active  http=200
+[02:34:08] active  http=200
+[02:34:09] active  http=200
+[02:34:10] active  http=200
+Restart count: 1
+$ journalctl -u reliability-app
+2026-12-22T02:33:32+0000 app1 systemd[1]: Started OCI Reliability Lab web app (gunicorn + Flask).
+2026-12-22T02:33:37+0000 app1 gunicorn[2102]: [2026-12-22 02:33:37 +0000] [2102] [INFO] Listening at: http://0.0.0.0:8080 (2102)
+2026-12-22T02:33:37+0000 app1 gunicorn[2351]: [2026-12-22 02:33:37 +0000] [2351] [INFO] Booting worker with pid: 2351
+2026-12-22T02:33:37+0000 app1 gunicorn[2353]: [2026-12-22 02:33:37 +0000] [2353] [INFO] Booting worker with pid: 2353
+2026-12-22T02:34:00+0000 app1 systemd[1]: reliability-app.service: Sent signal SIGKILL to main process 2102 (gunicorn) on client request.
+2026-12-22T02:34:00+0000 app1 systemd[1]: reliability-app.service: Sending signal SIGKILL to process 2351 (gunicorn) on client request.
+2026-12-22T02:34:00+0000 app1 systemd[1]: reliability-app.service: Sending signal SIGKILL to process 2353 (gunicorn) on client request.
+2026-12-22T02:34:00+0000 app1 systemd[1]: reliability-app.service: Main process exited, code=killed, status=9/KILL
+2026-12-22T02:34:00+0000 app1 systemd[1]: reliability-app.service: Failed with result 'signal'.
+2026-12-22T02:34:02+0000 app1 systemd[1]: reliability-app.service: Scheduled restart job, restart counter is at 1.
+2026-12-22T02:34:02+0000 app1 systemd[1]: Stopped OCI Reliability Lab web app (gunicorn + Flask).
+2026-12-22T02:34:02+0000 app1 systemd[1]: Started OCI Reliability Lab web app (gunicorn + Flask).
+2026-12-22T02:34:02+0000 app1 gunicorn[4409]: [2026-12-22 02:34:02 +0000] [4409] [INFO] Listening at: http://0.0.0.0:8080 (4409)
+2026-12-22T02:34:02+0000 app1 gunicorn[4412]: [2026-12-22 02:34:02 +0000] [4412] [INFO] Booting worker with pid: 4412
+2026-12-22T02:34:02+0000 app1 gunicorn[4413]: [2026-12-22 02:34:02 +0000] [4413] [INFO] Booting worker with pid: 4413
+
+===== systemctl stop (chaos/kill_service.sh stop) =====
+[2026-12-22T02:38:59Z] injecting failure: mode=stop
+[02:39:01] inactive  http=000
+http=down
+[02:39:02] inactive  http=000
+http=down
+[02:39:03] inactive  http=000
+http=down
+[02:39:04] inactive  http=000
+http=down
+[02:39:05] inactive  http=000
+http=down
+[02:39:06] inactive  http=000
+http=down
+[02:39:07] inactive  http=000
+http=down
+[02:39:08] inactive  http=000
+http=down
+[02:39:09] inactive  http=000
+http=down
+[02:39:10] inactive  http=000
+http=down
+Restart count: 1
+[2026-12-22T02:44:53Z] app-unhealthy alarm is FIRING (seen by poller)
+[2026-12-22T02:44:53Z] sudo systemctl start reliability-app
+[2026-12-22T02:44:55Z] external GET /health -> 200
+
+===== Alarm transitions (laptop clock, ~6 s ahead of the VM) =====
+02:28:57Z reliability-lab-disk-high None -> OK
+02:28:57Z reliability-lab-cpu-high None -> OK
+02:28:57Z reliability-lab-heartbeat-missing None -> OK
+02:28:57Z reliability-lab-latency-high None -> OK
+02:28:57Z reliability-lab-app-unhealthy None -> OK
+02:44:44Z reliability-lab-app-unhealthy OK -> FIRING
+02:49:54Z reliability-lab-app-unhealthy FIRING -> OK

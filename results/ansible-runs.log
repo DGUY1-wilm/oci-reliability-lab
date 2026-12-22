@@ -1,0 +1,185 @@
+===== First complete run (an earlier run was stopped during the package step) =====
+2026-12-22T02:17:07Z
+PLAY [Configure the reliability lab server] ************************************
+TASK [Wait until SSH is reachable] *********************************************
+ok: [<public_ip>]
+TASK [Wait for first-boot setup to finish] *************************************
+ok: [<public_ip>]
+TASK [Install Python packaging tools] ******************************************
+changed: [<public_ip>]
+TASK [Create the unprivileged service account] *********************************
+changed: [<public_ip>]
+TASK [Create the application directory] ****************************************
+changed: [<public_ip>]
+TASK [Copy the application files] **********************************************
+changed: [<public_ip>] => (item=app.py)
+changed: [<public_ip>] => (item=gunicorn.conf.py)
+changed: [<public_ip>] => (item=requirements.txt)
+changed: [<public_ip>] => (item=health_reporter.py)
+TASK [Create the virtual environment with a current pip] ***********************
+changed: [<public_ip>]
+TASK [Install Python requirements] *********************************************
+changed: [<public_ip>]
+TASK [Install the app service unit] ********************************************
+changed: [<public_ip>]
+TASK [Install the health reporter units] ***************************************
+changed: [<public_ip>] => (item=health-reporter.service)
+changed: [<public_ip>] => (item=health-reporter.timer)
+TASK [Open the app port in firewalld] ******************************************
+changed: [<public_ip>]
+TASK [Enable and start the services] *******************************************
+changed: [<public_ip>] => (item=reliability-app.service)
+changed: [<public_ip>] => (item=health-reporter.timer)
+RUNNING HANDLER [Restart app] **************************************************
+changed: [<public_ip>]
+RUNNING HANDLER [Restart reporter timer] ***************************************
+changed: [<public_ip>]
+TASK [Apply pending restarts before checking health] ***************************
+TASK [Check that the app reports healthy] **************************************
+ok: [<public_ip>]
+PLAY RECAP *********************************************************************
+<public_ip>             : ok=15   changed=12   unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+TASKS RECAP ********************************************************************
+Install Python packaging tools ---------------------------------------- 390.30s
+Install Python requirements ------------------------------------------- 149.68s
+Create the virtual environment with a current pip ---------------------- 14.62s
+Copy the application files --------------------------------------------- 12.50s
+Enable and start the services ------------------------------------------- 8.78s
+Install the health reporter units --------------------------------------- 6.09s
+Restart app ------------------------------------------------------------- 4.49s
+Restart reporter timer -------------------------------------------------- 3.90s
+Open the app port in firewalld ------------------------------------------ 3.53s
+Install the app service unit -------------------------------------------- 3.32s
+Wait for first-boot setup to finish ------------------------------------- 2.18s
+Check that the app reports healthy -------------------------------------- 2.01s
+Wait until SSH is reachable --------------------------------------------- 1.50s
+Create the unprivileged service account --------------------------------- 1.49s
+Create the application directory ---------------------------------------- 0.99s
+Apply pending restarts before checking health --------------------------- 0.01s
+2026-12-22T02:27:13Z
+rc=0
+
+===== Second run, nothing changed =====
+2026-12-22T02:27:19Z
+PLAY [Configure the reliability lab server] ************************************
+TASK [Wait until SSH is reachable] *********************************************
+ok: [<public_ip>]
+TASK [Wait for first-boot setup to finish] *************************************
+ok: [<public_ip>]
+TASK [Install Python packaging tools] ******************************************
+ok: [<public_ip>]
+TASK [Create the unprivileged service account] *********************************
+ok: [<public_ip>]
+TASK [Create the application directory] ****************************************
+ok: [<public_ip>]
+TASK [Copy the application files] **********************************************
+ok: [<public_ip>] => (item=app.py)
+ok: [<public_ip>] => (item=gunicorn.conf.py)
+ok: [<public_ip>] => (item=requirements.txt)
+ok: [<public_ip>] => (item=health_reporter.py)
+TASK [Create the virtual environment with a current pip] ***********************
+ok: [<public_ip>]
+TASK [Install Python requirements] *********************************************
+ok: [<public_ip>]
+TASK [Install the app service unit] ********************************************
+ok: [<public_ip>]
+TASK [Install the health reporter units] ***************************************
+ok: [<public_ip>] => (item=health-reporter.service)
+ok: [<public_ip>] => (item=health-reporter.timer)
+TASK [Open the app port in firewalld] ******************************************
+ok: [<public_ip>]
+TASK [Enable and start the services] *******************************************
+ok: [<public_ip>] => (item=reliability-app.service)
+ok: [<public_ip>] => (item=health-reporter.timer)
+TASK [Apply pending restarts before checking health] ***************************
+TASK [Check that the app reports healthy] **************************************
+ok: [<public_ip>]
+PLAY RECAP *********************************************************************
+<public_ip>             : ok=13   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+TASKS RECAP ********************************************************************
+Install Python packaging tools ----------------------------------------- 37.20s
+Copy the application files --------------------------------------------- 13.81s
+Install the health reporter units --------------------------------------- 5.70s
+Enable and start the services ------------------------------------------- 5.31s
+Install Python requirements --------------------------------------------- 4.20s
+Create the virtual environment with a current pip ----------------------- 3.21s
+Install the app service unit -------------------------------------------- 2.79s
+Wait for first-boot setup to finish ------------------------------------- 2.21s
+Check that the app reports healthy -------------------------------------- 1.99s
+Open the app port in firewalld ------------------------------------------ 1.91s
+Wait until SSH is reachable --------------------------------------------- 1.55s
+Create the unprivileged service account --------------------------------- 1.49s
+Create the application directory ---------------------------------------- 1.01s
+Apply pending restarts before checking health --------------------------- 0.00s
+2026-12-22T02:28:42Z
+rc=0
+
+===== Version bump 1.0.0 to 1.1.0, applied in place =====
+2026-12-22T02:28:56Z
+PLAY [Configure the reliability lab server] ************************************
+TASK [Wait until SSH is reachable] *********************************************
+ok: [<public_ip>]
+TASK [Wait for first-boot setup to finish] *************************************
+ok: [<public_ip>]
+TASK [Install Python packaging tools] ******************************************
+ok: [<public_ip>]
+TASK [Create the unprivileged service account] *********************************
+ok: [<public_ip>]
+TASK [Create the application directory] ****************************************
+ok: [<public_ip>]
+TASK [Copy the application files] **********************************************
+ok: [<public_ip>] => (item=app.py)
+ok: [<public_ip>] => (item=gunicorn.conf.py)
+ok: [<public_ip>] => (item=requirements.txt)
+ok: [<public_ip>] => (item=health_reporter.py)
+TASK [Create the virtual environment with a current pip] ***********************
+ok: [<public_ip>]
+TASK [Install Python requirements] *********************************************
+ok: [<public_ip>]
+TASK [Install the app service unit] ********************************************
+--- before: /etc/systemd/system/reliability-app.service
++++ after: app/systemd/reliability-app.service
+@@ -12,7 +12,7 @@
+ User=appsvc
+ Group=appsvc
+ WorkingDirectory=/opt/reliability-app
+-Environment=APP_VERSION=1.0.0
++Environment=APP_VERSION=1.1.0
+ Environment=APP_DATA_DIR=/var/lib/reliability-app
+ ExecStart=/opt/reliability-app/venv/bin/gunicorn --config /opt/reliability-app/gunicorn.conf.py app:app
+ 
+changed: [<public_ip>]
+TASK [Install the health reporter units] ***************************************
+ok: [<public_ip>] => (item=health-reporter.service)
+ok: [<public_ip>] => (item=health-reporter.timer)
+TASK [Open the app port in firewalld] ******************************************
+ok: [<public_ip>]
+TASK [Enable and start the services] *******************************************
+ok: [<public_ip>] => (item=reliability-app.service)
+ok: [<public_ip>] => (item=health-reporter.timer)
+RUNNING HANDLER [Restart app] **************************************************
+changed: [<public_ip>]
+TASK [Apply pending restarts before checking health] ***************************
+TASK [Check that the app reports healthy] **************************************
+ok: [<public_ip>]
+PLAY RECAP *********************************************************************
+<public_ip>             : ok=14   changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+TASKS RECAP ********************************************************************
+Install Python packaging tools ----------------------------------------- 38.30s
+Restart app ------------------------------------------------------------ 12.60s
+Copy the application files --------------------------------------------- 10.70s
+Check that the app reports healthy -------------------------------------- 6.79s
+Install the health reporter units --------------------------------------- 6.37s
+Enable and start the services ------------------------------------------- 5.48s
+Install the app service unit -------------------------------------------- 5.30s
+Install Python requirements --------------------------------------------- 4.50s
+Create the virtual environment with a current pip ----------------------- 2.74s
+Open the app port in firewalld ------------------------------------------ 2.52s
+Wait for first-boot setup to finish ------------------------------------- 2.09s
+Create the unprivileged service account --------------------------------- 1.71s
+Wait until SSH is reachable --------------------------------------------- 1.51s
+Create the application directory ---------------------------------------- 1.07s
+Apply pending restarts before checking health --------------------------- 0.00s
+2026-12-22T02:30:38Z
+rc=0
+

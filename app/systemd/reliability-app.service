@@ -12,7 +12,7 @@ Type=simple
 User=appsvc
 Group=appsvc
 WorkingDirectory=/opt/reliability-app
-Environment=APP_VERSION=1.0.0
+Environment=APP_VERSION=1.1.0
 Environment=APP_DATA_DIR=/var/lib/reliability-app
 ExecStart=/opt/reliability-app/venv/bin/gunicorn --config /opt/reliability-app/gunicorn.conf.py app:app
 

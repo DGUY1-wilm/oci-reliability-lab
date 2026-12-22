@@ -53,6 +53,18 @@ jobs:
       - run: ruff check --target-version py39 app scripts
       - run: python -m py_compile app/app.py app/health_reporter.py scripts/watch.py
 
+  ansible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ansible-core ansible-lint
+      - run: ansible-galaxy collection install -r ansible/requirements.yml
+      - run: ansible-playbook -i ansible/inventory.ini.example --syntax-check ansible/playbook.yml
+      - run: ansible-lint ansible/playbook.yml
+
   secrets:
     runs-on: ubuntu-latest
     steps:

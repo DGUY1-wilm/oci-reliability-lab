@@ -53,3 +53,6 @@ desktop.ini
 
 # ---- Lint caches ----
 .ruff_cache/
+
+# ---- Ansible ----
+ansible/inventory.ini

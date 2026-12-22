@@ -1,0 +1,30 @@
+[2026-12-22T02:30:42Z] before: boot_id=8126b12d up since 2026-12-22 02:04:35 UTC
+[2026-12-22T02:30:43Z] sudo reboot
+[2026-12-22T02:33:48Z] after: boot_id=bcf975fa (SSH back)
+[2026-12-22T02:33:49Z] external GET /health -> 200
+$ uptime -s
+2026-12-22 02:32:47
+$ systemctl is-enabled / is-active
+enabled
+enabled
+active
+active
+$ swapon --show
+NAME       TYPE SIZE USED PRIO
+/.swapfile file 498M   0B   -2
+/swapfile  file   2G   0B   -3
+$ firewall-cmd --list-ports
+8080/tcp
+$ journalctl -b -u reliability-app
+2026-12-22T02:33:32+0000 app1 systemd[1]: Started OCI Reliability Lab web app (gunicorn + Flask).
+2026-12-22T02:33:37+0000 app1 gunicorn[2102]: [2026-12-22 02:33:37 +0000] [2102] [INFO] Starting gunicorn 23.0.0
+2026-12-22T02:33:37+0000 app1 gunicorn[2102]: [2026-12-22 02:33:37 +0000] [2102] [INFO] Listening at: http://0.0.0.0:8080 (2102)
+2026-12-22T02:33:37+0000 app1 gunicorn[2102]: [2026-12-22 02:33:37 +0000] [2102] [INFO] Using worker: sync
+2026-12-22T02:33:37+0000 app1 gunicorn[2351]: [2026-12-22 02:33:37 +0000] [2351] [INFO] Booting worker with pid: 2351
+2026-12-22T02:33:37+0000 app1 gunicorn[2353]: [2026-12-22 02:33:37 +0000] [2353] [INFO] Booting worker with pid: 2353
+2026-12-22T02:33:39+0000 app1 gunicorn[2353]: <client_ip> "GET /health HTTP/1.1" 200 85B 96881us
+2026-12-22T02:33:41+0000 app1 gunicorn[2351]: <client_ip> "GET /health HTTP/1.1" 200 85B 103517us
+2026-12-22T02:33:41+0000 app1 gunicorn[2353]: <client_ip> "GET /health HTTP/1.1" 200 85B 6309us
+2026-12-22T02:33:43+0000 app1 gunicorn[2351]: <client_ip> "GET /health HTTP/1.1" 200 85B 5182us
+2026-12-22T02:33:46+0000 app1 gunicorn[2353]: <client_ip> "GET /health HTTP/1.1" 200 85B 2643us
+2026-12-22T02:33:48+0000 app1 gunicorn[2351]: <client_ip> "GET /health HTTP/1.1" 200 85B 3892us

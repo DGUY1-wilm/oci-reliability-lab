@@ -22,17 +22,6 @@ data "oci_core_images" "ol9" {
 locals {
   is_flex = var.instance_shape == "VM.Standard.A1.Flex"
   ad_name = data.oci_identity_availability_domains.ads.availability_domains[var.ad_index].name
-
-  cloud_init = templatefile("${path.module}/cloud-init.yaml.tftpl", {
-    app_py         = filebase64("${path.module}/../app/app.py")
-    reporter_py    = filebase64("${path.module}/../app/health_reporter.py")
-    gunicorn_conf  = filebase64("${path.module}/../app/gunicorn.conf.py")
-    requirements   = filebase64("${path.module}/../app/requirements.txt")
-    app_unit       = filebase64("${path.module}/../app/systemd/reliability-app.service")
-    reporter_unit  = filebase64("${path.module}/../app/systemd/health-reporter.service")
-    reporter_timer = filebase64("${path.module}/../app/systemd/health-reporter.timer")
-    app_port       = local.app_port
-  })
 }
 
 resource "oci_core_instance" "app" {
@@ -74,7 +63,7 @@ resource "oci_core_instance" "app" {
 
   metadata = {
     ssh_authorized_keys = trimspace(file(pathexpand(var.ssh_public_key_path)))
-    user_data           = base64encode(local.cloud_init)
+    user_data           = filebase64("${path.module}/cloud-init.yaml")
   }
 
   # Delete the boot volume on destroy. Orphaned boot volumes count against
