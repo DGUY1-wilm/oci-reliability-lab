@@ -28,9 +28,9 @@ python scripts\watch.py http://<IP>:8080/health --out results\watch.csv
 
 Run on 2026-12-08 against `VM.Standard.E2.1.Micro` (1 GB + 2 GB swap), Ashburn AD-2.
 "Alarm fired" = first time a poller (`list_alarms_status` every 15 s) saw FIRING.
-Raw data: [`results/watch-all.csv`](../results/watch-all.csv),
-[`results/watch-all.log`](../results/watch-all.log),
-[`results/alarm-transitions.log`](../results/alarm-transitions.log).
+Raw data: [`watch-all.csv`](../results/run1-2026-12-08/watch-all.csv),
+[`watch-all.log`](../results/run1-2026-12-08/watch-all.log),
+[`alarm-transitions.log`](../results/run1-2026-12-08/alarm-transitions.log).
 
 | # | T0 (UTC) | First DOWN (external) | Alarm fired | First UP | TTD | Outage | Matched hypothesis? |
 |---|---|---|---|---|---|---|---|
@@ -76,10 +76,10 @@ Raw data: [`results/watch-all.csv`](../results/watch-all.csv),
 
 Run on 2026-12-22 (UTC) on a freshly built `VM.Standard.E2.1.Micro` configured by
 `ansible/playbook.yml`. No hypotheses were written down beforehand for this session.
-Raw data: [`ansible-runs.log`](../results/ansible-runs.log),
-[`reboot-test.log`](../results/reboot-test.log),
-[`recovery-tests.log`](../results/recovery-tests.log),
-[`watch-2026-12-22.csv`](../results/watch-2026-12-22.csv).
+Raw data: [`ansible-runs.log`](../results/run2-2026-12-22/ansible-runs.log),
+[`reboot-test.log`](../results/run2-2026-12-22/reboot-test.log),
+[`recovery-tests.log`](../results/run2-2026-12-22/recovery-tests.log),
+[`watch-all.csv`](../results/run2-2026-12-22/watch-all.csv).
 
 | Test | Result | External outage |
 |---|---|---|

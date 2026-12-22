@@ -71,7 +71,7 @@ it was deliberate.
 | 2 | Alarm on `external_health` with the same 2-min pending duration | Detect | Open |
 | 3 | OCI Events rule on `UpdateSecurityList` → Notifications topic | Detect | Open |
 | 4 | Post `terraform plan` to PRs in CI; flag any ingress rule removal for review | Prevent | Open |
-| 5 | Recompute lab-week availability from `results/watch-all.csv` instead of `app_health` | Measure | Done (see experiments.md) |
+| 5 | Recompute lab-week availability from `results/run1-2026-12-08/watch-all.csv` instead of `app_health` | Measure | Done (see experiments.md) |
 
 ## Lessons
 
