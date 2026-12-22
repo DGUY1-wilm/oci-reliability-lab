@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCI Reliability Lab: architecture</title>
+<style>
+:root{
+  --bg:#f3f5f6; --panel:#ffffff; --ink:#17242b; --muted:#53646d; --line:#a9b7be; --rule:#d5dde1;
+  --node:#ffffff; --vcn:#e7ecee; --vm:#dbe3e6;
+  --flow:#0b6e8f; --flow-soft:#d5ebf2; --bad:#b3261e; --bad-soft:#fbe1de; --good:#1f7a45;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#10181c; --panel:#182328; --ink:#e6edf0; --muted:#9db0b9; --line:#566a74; --rule:#2c3b42;
+  --node:#1d2a30; --vcn:#152025; --vm:#1a272d;
+  --flow:#5cc3e4; --flow-soft:#17414f; --bad:#ff8a80; --bad-soft:#4c211e; --good:#6fd39a;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header{padding:16px 24px 0}
+h1{font-size:22px;margin:0 0 10px;font-weight:650}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;color:inherit;cursor:pointer}
+.tabs button,.nav button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 13px}
+.tabs button:hover,.nav button:hover:not(:disabled){border-color:var(--flow)}
+.tabs button[aria-pressed=true]{background:var(--flow);border-color:var(--flow);color:var(--bg);font-weight:600}
+.tabs .fail[aria-pressed=true]{background:var(--bad);border-color:var(--bad)}
+.tabs .gap{width:12px}
+:focus-visible{outline:3px solid var(--flow);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;padding:14px 24px 24px;align-items:start}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:820px;height:auto}
+aside{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:18px;min-height:430px;display:flex;flex-direction:column}
+.count{color:var(--muted);font-size:14px;margin:0}
+aside h2{font-size:19px;line-height:1.3;margin:2px 0 8px}
+aside p{margin:0 0 10px}
+aside code,.where{font-family:Consolas,ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere}
+.where{color:var(--muted)}
+.nav{display:flex;gap:8px;margin-top:auto;padding-top:14px}
+.nav button:disabled{opacity:.45;cursor:default}
+.nav #next{background:var(--flow);border-color:var(--flow);color:var(--bg);font-weight:600}
+.hint{color:var(--muted);font-size:14px;margin:10px 0 0}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}aside{min-height:0}}
+
+.zone{stroke:var(--line);stroke-width:1.2}
+.zone.vcn{fill:var(--vcn);stroke-dasharray:6 4}.zone.vm{fill:var(--vm)}
+.zlabel{fill:var(--muted);font-size:14px}
+.node{cursor:pointer}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.3}
+.node text{fill:var(--ink);font-size:15.5px;font-weight:600;text-anchor:middle}
+.node text.sub{fill:var(--muted);font-size:12.5px;font-weight:400}
+.node:hover rect{stroke:var(--flow)}
+.node.on rect{stroke:var(--flow);stroke-width:2.6;fill:var(--flow-soft)}
+.node.sel rect{stroke:var(--ink);stroke-width:2.6}
+.node.bad rect{stroke:var(--bad);stroke-width:2.6;fill:var(--bad-soft)}
+.node.bad text{fill:var(--bad)}
+.node:focus{outline:none}.node:focus-visible rect{stroke:var(--flow);stroke-width:4}
+.edge{fill:none;stroke:var(--line);stroke-width:1.5;marker-end:url(#a)}
+.edge.on{stroke:var(--flow);stroke-width:3;marker-end:url(#aOn)}
+.edge.on.rev{marker-end:none;marker-start:url(#aRev)}
+.edge.bad{stroke:var(--bad);stroke-width:3;stroke-dasharray:7 5;marker-end:url(#aBad)}
+.dot{fill:var(--flow);stroke:var(--panel);stroke-width:1.5}.dot.bad{fill:var(--bad)}
+.elabel{fill:var(--muted);font-size:13px}
+#a path{fill:var(--line)}#aOn path,#aRev path{fill:var(--flow)}#aBad path{fill:var(--bad)}
+</style>
+</head>
+<body>
+<header>
+  <h1>OCI Reliability Lab: how it's built and how information moves</h1>
+  <div class="tabs" id="tabs" role="group" aria-label="Choose a flow"></div>
+</header>
+<main>
+  <div class="scroll">
+    <svg id="svg" viewBox="0 0 1180 690" role="group" aria-label="Architecture diagram. Select a component for details.">
+      <defs>
+        <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
+        <marker id="aOn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
+        <marker id="aRev" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z"/></marker>
+        <marker id="aBad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
+      </defs>
+      <rect class="zone vcn" x="262" y="124" width="640" height="546" rx="8"/>
+      <text class="zlabel" x="276" y="146">Virtual cloud network, public subnet</text>
+      <rect class="zone vm" x="496" y="158" width="390" height="496" rx="8"/>
+      <text class="zlabel" x="510" y="180">Linux server (1 GB RAM, Always Free)</text>
+      <g id="edges"></g><g id="nodes"></g><g id="dots"></g>
+    </svg>
+  </div>
+  <aside>
+    <div id="info" aria-live="polite"></div>
+    <div class="nav"><button id="prev">Back</button><button id="next">Next step</button></div>
+    <p class="hint">Use the ← → keys to step. Click any box for details.</p>
+  </aside>
+</main>
+<script>
+const NODES={
+ tf:{x:20,y:36,w:180,t:'Terraform',s:'builds the infrastructure',d:'Creates 17 resources: the network, server, permissions, alarms, email topic and a $1 budget alert. The API key stays on the laptop.',f:'terraform/'},
+ ans:{x:20,y:200,w:180,t:'Ansible',s:'configures the server',d:'Installs the app and its services over SSH. Running it again with no edits changes nothing. It replaced a first-boot script that meant rebuilding the server for every change.',f:'ansible/playbook.yml'},
+ user:{x:20,y:380,w:180,t:'User',s:'browser or curl',d:'Anyone calling the app on port 8080. In testing, a script on the laptop played this role and checked every 2 seconds.',f:'scripts/watch.py'},
+ op:{x:20,y:570,w:180,t:'Operator',s:'gets the alert, follows runbook',d:'The person who fixes things. Each alarm email links to the matching runbook section.',f:'docs/runbook.md'},
+ api:{x:290,y:36,w:190,t:'Oracle Cloud API',s:'creates what is requested',d:'Terraform sends signed requests here, and Oracle creates the resources.',f:'terraform/versions.tf'},
+ edge:{x:282,y:330,w:178,h:78,t:'Network edge',s:'gateway + security list',s2:'22: admin IP · 8080: public',d:'The first firewall layer. SSH is allowed from one IP address only. The app port is open to everyone.',f:'terraform/network.tf'},
+ sysd:{x:512,y:200,w:158,t:'systemd',s:'runs and restarts things',d:'Starts the app at boot and restarts it about 2 seconds after a crash. It also triggers the health reporter every 60 seconds.',f:'app/systemd/'},
+ fw:{x:512,y:340,w:158,t:'firewalld',s:'allows port 8080',d:'The second firewall layer, on the server itself. Web traffic must pass both.',f:'ansible/playbook.yml'},
+ app:{x:714,y:340,w:158,t:'Web app',s:'gunicorn + Flask',d:'Serves / and /health. The health check writes a small file, so a full disk shows up as unhealthy. It runs as a locked-down user with no login.',f:'app/app.py'},
+ rep:{x:714,y:200,w:158,t:'Health reporter',s:'probes every 60 s',d:'Calls /health from inside the server, reads disk use, and sends the numbers to OCI. Because it runs on the server, it cannot see network problems outside it.',f:'app/health_reporter.py'},
+ disk:{x:714,y:490,w:158,t:'Disk',s:'visit log, health file',d:'Each visit adds a line to a log. An alarm warns when the disk is over 90% full.',f:'/var/lib/reliability-app'},
+ ci:{x:512,y:490,w:158,t:'cloud-init',s:'first boot: adds swap',d:'Adds 2 GB of swap on the first boot, because package installs can run out of memory on this small server. Ansible does everything else.',f:'terraform/cloud-init.yaml'},
+ iam:{x:968,y:62,w:192,t:'Instance identity',s:'no keys on the server',d:'The server proves who it is with an instance principal. Its policy only allows metrics, in one namespace.',f:'terraform/iam.tf'},
+ mon:{x:968,y:200,w:192,t:'OCI Monitoring',s:'stores the metrics',d:'Holds app health, latency and disk use from the reporter, plus CPU from Oracle\'s own agent.',f:'namespace: reliability_lab'},
+ alarm:{x:968,y:325,w:192,t:'5 alarms',s:'health, missing data, more',d:'App unhealthy, heartbeat missing, high latency, disk filling and high CPU. Each waits 1 to 5 minutes so short blips don\'t page anyone.',f:'terraform/monitoring.tf'},
+ topic:{x:968,y:450,w:192,t:'Notifications',s:'sends the email',d:'Emails once when an alarm fires and once when it clears.',f:'terraform/monitoring.tf'}
+};
+const EDGES={
+ tfApi:'M200 65H290', apiVcn:'M385 94V124', apiIam:'M480 76H968',
+ ansEdge:'M200 229H371V330', userEdge:'M200 392H282', opEdge:'M200 599H371V408',
+ edgeSys:'M430 330V229H512', edgeFw:'M460 369H512', fwApp:'M670 369H714',
+ sysApp:'M600 258V300H760V340', sysRep:'M670 229H714', repApp:'M830 258V340', appDisk:'M793 398V490',
+ repIam:'M793 200V104H968', repMon:'M872 229H968', monAl:'M1064 258V325', alTop:'M1064 383V450',
+ topOp:'M1064 508V680H110V628'
+};
+const LABELS=[[208,220,'SSH (22)'],[205,382,'HTTP'],[208,590,'SSH (22)'],[838,320,'/health'],[880,220,'metrics'],[1074,565,'email']];
+// step: t title, p text, e edges, r edges drawn in reverse, n nodes, x failed nodes, b blocked edges
+const FLOWS=[
+ {name:'Build',steps:[
+  {t:'Terraform asks for the infrastructure',p:'<code>terraform apply</code> sends the request, signed with a key that never leaves the laptop.',e:['tfApi'],n:['tf','api']},
+  {t:'Oracle creates the network and server',p:'One private network, one public subnet and one small Always Free server.',e:['apiVcn'],n:['api','edge']},
+  {t:'Permissions and alarms are created too',p:'The server\'s identity, 5 alarms, the email topic and a $1 budget alert all come from the same code.',e:['apiIam'],n:['iam','mon','alarm','topic']},
+  {t:'The server boots and adds swap',p:'That is all cloud-init does now. The server is ready, but no app is on it yet.',n:['ci']}]},
+ {name:'Configure',steps:[
+  {t:'Ansible connects over SSH',p:'The security list lets this in only because it comes from the admin\'s IP address.',e:['ansEdge','edgeSys'],n:['ans','edge']},
+  {t:'It sets up the server',p:'Installs packages, creates a user, copies the app, opens port 8080 and adds the services.',n:['ans','fw','app','rep','sysd']},
+  {t:'systemd starts everything',p:'The app and the reporter\'s timer are enabled, so they also come back after a reboot.',e:['sysApp','sysRep'],n:['sysd','app','rep']},
+  {t:'Ansible checks its own work',p:'The run only succeeds if <code>/health</code> returns 200. A second run reported <code>changed=0</code>. Shipping version 1.1.0 in place took about 7 seconds of downtime.',n:['ans','app']}]},
+ {name:'User request',steps:[
+  {t:'A user calls the app',p:'The request reaches the network edge, where the security list allows port 8080.',e:['userEdge'],n:['user','edge']},
+  {t:'The server\'s own firewall checks it',p:'Traffic must pass both firewall layers.',e:['edgeFw','fwApp'],n:['edge','fw','app']},
+  {t:'The app records the visit',p:'It adds one line to a log on disk. If that write fails, the user gets an error.',e:['appDisk'],n:['app','disk']},
+  {t:'The answer goes back',p:'The user gets a short JSON reply. From the laptop, the typical round trip was 63 ms.',r:['fwApp','edgeFw','userEdge'],n:['app','user']}]},
+ {name:'Monitoring',steps:[
+  {t:'The timer runs the reporter',p:'Every 60 seconds, systemd starts one short check.',e:['sysRep'],n:['sysd','rep']},
+  {t:'The reporter checks the app',p:'It calls <code>/health</code> with a 2-second limit and reads how full the disk is.',e:['repApp'],n:['rep','app']},
+  {t:'It proves its identity and sends the numbers',p:'The server uses its own Oracle identity, so no key is stored on it.',e:['repIam','repMon'],n:['rep','iam','mon']},
+  {t:'Alarms watch the numbers',p:'The main one fires when health stays below 1 for 2 minutes. Another fires if data stops arriving for 5.',e:['monAl'],n:['mon','alarm']},
+  {t:'A person gets an email',p:'It links straight to the runbook section for that alarm.',e:['alTop','topOp'],n:['alarm','topic','op']}]},
+ {name:'App crashes',fail:1,steps:[
+  {t:'The app is killed',p:'The test sends SIGKILL to every app process.',n:[],x:['app']},
+  {t:'systemd restarts it',p:'The app was back in about 3 seconds, with nobody involved.',e:['sysApp'],n:['sysd','app']},
+  {t:'Nobody gets paged',p:'The outside check never saw it go down. That is intended: users wouldn\'t notice, so no one is woken up.',n:['app','user']}]},
+ {name:'App stops',fail:1,steps:[
+  {t:'The app is stopped on purpose',p:'systemd treats <code>systemctl stop</code> as a decision, so it does not restart the app.',x:['app']},
+  {t:'The reporter sends "unhealthy"',p:'Its next check fails, so it sends a health value of 0 every minute.',e:['repMon'],b:['repApp'],n:['rep','mon'],x:['app']},
+  {t:'The alarm fires and sends an email',p:'This took 4m18s in the first test session and about 5m45s in the second.',e:['monAl','alTop','topOp'],n:['alarm','topic','op'],x:['app']},
+  {t:'The operator starts it again',p:'They connect over SSH and run <code>systemctl start</code>. In the second session, the app was healthy 2 seconds later.',e:['opEdge','edgeSys','sysApp'],n:['op','sysd','app']}]},
+ {name:'Port blocked',fail:1,steps:[
+  {t:'The port 8080 rule is removed',p:'Users can\'t get in at all, but the app is still running fine.',b:['userEdge'],n:['app'],x:['edge','user']},
+  {t:'The reporter still sees a healthy app',p:'It checks from inside the server, so it never crosses the blocked network.',e:['repApp','repMon'],n:['rep','mon','app'],x:['user']},
+  {t:'No alarm fires',p:'Users were down for 613 seconds and monitoring showed all clear. This is the lab\'s main blind spot. Catching it takes a check from outside the server.',b:['userEdge'],n:['mon','alarm'],x:['user']}]}
+];
+const NS='http://www.w3.org/2000/svg',$=id=>document.getElementById(id);
+const el=(tag,at,parent)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);parent.appendChild(e);return e};
+for(const id in EDGES)el('path',{d:EDGES[id],class:'edge',id:'e-'+id},$('edges'));
+for(const [x,y,t] of LABELS)el('text',{x,y,class:'elabel'},$('edges')).textContent=t;
+for(const id in NODES){const n=NODES[id],h=n.h||58,g=el('g',{class:'node',id:'n-'+id,tabindex:0,role:'button','aria-label':n.t+': '+n.s},$('nodes'));
+ el('rect',{x:n.x,y:n.y,width:n.w,height:h,rx:6},g);
+ const cx=n.x+n.w/2;el('text',{x:cx,y:n.y+25},g).textContent=n.t;el('text',{x:cx,y:n.y+44,class:'sub'},g).textContent=n.s;
+ if(n.s2)el('text',{x:cx,y:n.y+62,class:'sub'},g).textContent=n.s2;
+ g.onclick=()=>showNode(id);
+ g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showNode(id)}};}
+let flow=0,step=0,picked=null;
+FLOWS.forEach((f,i)=>{if(f.fail&&!FLOWS[i-1].fail){const s=document.createElement('span');s.className='gap';$('tabs').append(s)}
+ const b=document.createElement('button');b.textContent=f.name;if(f.fail)b.className='fail';b.dataset.i=i;b.onclick=()=>{flow=i;step=0;draw()};$('tabs').append(b)});
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function dot(id,rev,bad){if(calm)return;const p=$('e-'+id),len=p.getTotalLength(),dur=Math.max(1.1,len/260);
+ const c=el('circle',{r:6,class:'dot'+(bad?' bad':'')},$('dots'));
+ const m=el('animateMotion',{dur:dur+'s',repeatCount:'indefinite',path:EDGES[id],calcMode:'linear',keyTimes:'0;1',keyPoints:rev?'1;0':bad?'0;0.75':'0;1'},c);m.beginElement&&m.beginElement();}
+function draw(){picked=null;const f=FLOWS[flow],s=f.steps[step];
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i==flow));
+ document.querySelectorAll('.node,.edge').forEach(e=>e.classList.remove('on','bad','sel','rev'));$('dots').replaceChildren();
+ (s.n||[]).forEach(i=>$('n-'+i).classList.add('on'));(s.x||[]).forEach(i=>{$('n-'+i).classList.remove('on');$('n-'+i).classList.add('bad')});
+ (s.e||[]).forEach(i=>{$('e-'+i).classList.add('on');dot(i)});
+ (s.r||[]).forEach(i=>{$('e-'+i).classList.add('on','rev');dot(i,true)});
+ (s.b||[]).forEach(i=>{$('e-'+i).classList.add('bad');dot(i,false,true)});
+ $('info').innerHTML=`<p class="count">${f.name}: step ${step+1} of ${f.steps.length}</p><h2>${s.t}</h2><p>${s.p}</p>`;
+ $('prev').disabled=!flow&&!step;const last=step===f.steps.length-1;
+ $('next').disabled=last&&flow===FLOWS.length-1;$('next').textContent=last&&flow<FLOWS.length-1?'Next: '+FLOWS[flow+1].name:'Next step';$('prev').textContent='Back';}
+function showNode(id){if(picked===id){draw();return}
+ document.querySelectorAll('.node').forEach(e=>e.classList.remove('sel'));$('n-'+id).classList.add('sel');picked=id;const n=NODES[id];
+ $('info').innerHTML=`<p class="count">Component</p><h2>${n.t}</h2><p>${n.d}</p><p class="where">${n.f}</p>`;
+ $('prev').disabled=false;$('prev').textContent='Back to step';}
+function go(d){if(picked){draw();if(d<0)return}
+ const f=FLOWS[flow];if(d>0){if(step<f.steps.length-1)step++;else if(flow<FLOWS.length-1){flow++;step=0}else return}
+ else{if(step)step--;else if(flow){flow--;step=FLOWS[flow].steps.length-1}else return}draw()}
+$('next').onclick=()=>go(1);$('prev').onclick=()=>go(-1);
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);else if(e.key==='Escape')draw()});
+draw();
+</script>
+</body>
+</html>
