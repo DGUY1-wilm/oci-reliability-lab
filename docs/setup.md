@@ -1,52 +1,52 @@
-# Setup: OCI account to running service
+# Setup
 
-Technical walkthrough. Commands are for Windows PowerShell; macOS/Linux
-equivalents are straightforward. For a plain-language overview, see
-[GETTING_STARTED.md](../GETTING_STARTED.md). Rough time: 1.5–2 hours, mostly waiting.
+How to build the lab from an empty Oracle Cloud account. Allow 1.5 to 2 hours, mostly waiting.
 
-## 0. Cost rules (read first)
+Commands are for Windows PowerShell unless a step says otherwise. For a plain overview first, see
+[GETTING_STARTED.md](../GETTING_STARTED.md).
 
-| Rule | Why |
+| Step | What you do |
 |---|---|
-| **Do not click "Upgrade to Pay As You Go."** | A Free Tier account cannot bill your card. PAYG can. |
-| Only create **Always Free-eligible** resources. | During the 30-day trial, anything else quietly spends the $300 credit, and is stopped/deleted when the trial ends. |
-| A1: **≤ 4 OCPU / 24 GB total**. This lab uses 1 OCPU / 6 GB. | Free limit is account-wide, not per instance. |
-| Block storage: **≤ 200 GB total, boot volumes included**. This lab uses 50 GB. | `preserve_boot_volume = false` stops orphaned boot volumes from piling up. |
-| Notifications email: **1,000/month free**. | Alarms don't repeat, so a normal week sends maybe 20. |
-| Don't use services you haven't checked against the [Always Free list](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) (Health Checks, APM, Functions, OKE add-ons, etc.). | Some of these are free, some aren't, and the limits change. Check before you use one. |
+| [1](#1-create-the-account) | Create the Oracle account |
+| [2](#2-create-a-compartment) | Create a compartment (a folder for the lab) |
+| [3](#3-give-terraform-access) | Give Terraform access to your account |
+| [4](#4-create-a-login-key-for-the-server) | Create a login key for the server |
+| [5](#5-build-the-server-with-terraform) | Build the server with Terraform |
+| [6](#6-install-the-app-with-ansible) | Install the app with Ansible |
+| [7](#7-check-that-it-works) | Check that it works |
 
-Terraform also creates a $1 budget with an alert on **any** actual spend in the
-lab compartment (`budget.tf`). It reacts slowly, so treat it as a backstop.
+## Stay free
 
-## 1. Account and home region
+- **Don't click "Upgrade to Pay As You Go".** A Free Tier account can't charge your card. A paid one can.
+- **Only use [Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) resources.**
+  This lab uses one small server and a 50 GB disk, within the free limits.
+- **There's a backup warning.** Terraform creates a $1 budget that emails you about any spending, but it can be slow to react.
 
-1. Sign up at oracle.com/cloud/free (you handle the card verification).
-   **Do this early.** Account provisioning is sometimes delayed or flagged for review.
-2. **Home region is permanent, and Always Free resources only exist in it.**
-   Latency doesn't matter for this lab; free capacity does. Ashburn
-   (`us-ashburn-1`) frequently has no Ampere A1 capacity (this lab hit that in
-   all three ADs). If you can, pick a less busy region. If A1 is full, the
-   AMD micro shape fallback works (see Troubleshooting).
-3. After login, turn on MFA for your user (Profile → Security / My profile → MFA).
+## 1. Create the account
 
-## 2. Compartment
+1. Sign up at oracle.com/cloud/free. Do this early, because approval can be delayed.
+2. Choose your home region carefully. **It's permanent, and free resources only work there.** Busy regions
+   such as Ashburn often run out of free servers.
+3. Turn on MFA under Profile → Security.
 
-Console → Identity & Security → Compartments → Create:
-- Name `reliability-lab`, parent = root. Copy its **OCID**.
+## 2. Create a compartment
 
-Grab the **tenancy OCID** too: Profile menu → Tenancy → OCID.
+1. Go to Identity & Security → Compartments → Create. Name it `reliability-lab`.
+2. Copy its **OCID** (Oracle's ID for it).
+3. Copy your **tenancy OCID** from Profile → Tenancy.
 
-## 3. API signing key for Terraform (no CLI needed)
+## 3. Give Terraform access
 
-1. Console → Profile → **My profile** → **API keys** → **Add API key** →
-   *Generate API key pair* → **Download private key** → **Add**.
+1. Go to Profile → My profile → API keys → Add API key. Download the private key, then click **Add**.
 2. Move the key out of Downloads:
+
    ```powershell
    New-Item -ItemType Directory -Force "$HOME\.oci"
    Move-Item "$HOME\Downloads\*.pem" "$HOME\.oci\oci_api_key.pem"
    ```
-3. The console now shows a **Configuration file preview**. Paste it into
-   `$HOME\.oci\config` and change `key_file` to the real path:
+
+3. Oracle shows a configuration preview. Paste it into `$HOME\.oci\config` and set `key_file` to the key's real path:
+
    ```ini
    [DEFAULT]
    user=ocid1.user.oc1..xxxx
@@ -55,96 +55,103 @@ Grab the **tenancy OCID** too: Profile menu → Tenancy → OCID.
    region=us-chicago-1
    key_file=C:\Users\<you>\.oci\oci_api_key.pem
    ```
-4. Lock down the key file to your user only:
+
+4. Make the key readable only by you:
+
    ```powershell
    icacls "$HOME\.oci\oci_api_key.pem" /inheritance:r /grant:r "$($env:USERNAME):(R)"
    ```
 
-> **Never commit** `~/.oci/config`, any `.pem`, or `terraform.tfvars`.
-> They live outside the repo and the `.gitignore` blocks them anyway.
-> If a key ever leaks: delete it under My profile → API keys right away, then create a new one.
+> **Never commit** the `.pem` key, `~/.oci/config` or `terraform.tfvars`. If a key ever leaks, delete it in the
+> console right away and create a new one.
 
-Optional but handy: OCI CLI for checking alarm state from the terminal:
-`pip install oci-cli`, then `oci iam region list` to test auth.
-
-## 4. SSH key and your IP
+## 4. Create a login key for the server
 
 ```powershell
 ssh-keygen -t ed25519 -f "$HOME\.ssh\oci_lab" -C "oci-reliability-lab"
-(Invoke-RestMethod https://ifconfig.me/ip) + "/32"   # -> admin_cidr
-```
-If your IP changes (different network), update `admin_cidr` and `terraform apply`.
-
-## 5. Deploy
-
-```powershell
-cd terraform
-Copy-Item terraform.tfvars.example terraform.tfvars   # then edit it
-terraform init
-terraform plan -out tfplan      # read it: 1 instance, A1.Flex, 1 OCPU, 6 GB, 50 GB boot
-terraform apply tfplan
+(Invoke-RestMethod https://ifconfig.me/ip) + "/32"
 ```
 
-Then:
-1. **Confirm the subscription email** from OCI Notifications. Without this, no alerts arrive.
-2. Configure the server with Ansible (next section), then verify:
+The second command prints your IP address. You need it in step 5, because only that address can log in to the server.
+
+## 5. Build the server with Terraform
+
+1. Create your settings file, then fill in the OCIDs, region, IP address (`admin_cidr`) and email:
+
    ```powershell
-   curl.exe -s http://<public_ip>:8080/health
-   ssh -i $HOME\.ssh\oci_lab opc@<public_ip>
+   cd terraform
+   Copy-Item terraform.tfvars.example terraform.tfvars
    ```
-3. On the VM:
+
+2. Preview the changes, then build:
+
+   ```powershell
+   terraform init
+   terraform plan -out tfplan
+   terraform apply tfplan
+   ```
+
+3. **Click the confirmation link in the email from OCI Notifications.** Without this, no alerts arrive.
+
+If your IP address changes later, update `admin_cidr` and run `terraform apply` again.
+
+## 6. Install the app with Ansible
+
+Ansible needs Linux. On Windows, install Ubuntu with `wsl --install -d Ubuntu`.
+
+1. **One-time setup.** In Ubuntu, as root, from the repo folder:
+
    ```bash
-   systemctl status reliability-app health-reporter.timer
-   journalctl -u health-reporter -n 5     # expect "failed_metrics=0"
+   apt-get update && apt-get install -y python3-venv openssh-client
+   python3 -m venv /opt/ansible && /opt/ansible/bin/pip install ansible-core
+   ln -sf /opt/ansible/bin/ansible* /usr/local/bin/
+   ansible-galaxy collection install -r ansible/requirements.yml
+
+   # Copy the login key into Ubuntu, because SSH rejects keys that other users can read
+   install -d -m 700 ~/.ssh
+   install -m 600 /mnt/c/Users/<you>/.ssh/oci_lab ~/.ssh/oci_lab
    ```
-4. Console → Observability → Monitoring → Metrics Explorer → compartment
-   `reliability-lab`, namespace `reliability_lab`: `app_health` should be 1.
-   Allow a few minutes for new IAM policies to take effect.
-5. Console → Monitoring → Alarm definitions: 5 alarms, all **OK**.
 
-## 6. Configure the server with Ansible
+2. **Set the server's address.** Copy `ansible/inventory.ini.example` to `ansible/inventory.ini` and put in the IP
+   from `terraform output -raw public_ip`.
 
-Terraform builds the infrastructure; Ansible installs and configures the app.
-Ansible needs Linux, so on Windows run it from Ubuntu under WSL
-(`wsl --install -d Ubuntu`). One-time setup, inside Ubuntu as root:
+3. **Install the app:**
 
-```bash
-apt-get update && apt-get install -y python3-venv openssh-client
-python3 -m venv /opt/ansible && /opt/ansible/bin/pip install ansible-core
-ln -sf /opt/ansible/bin/ansible* /usr/local/bin/
-ansible-galaxy collection install -r ansible/requirements.yml
-# SSH rejects keys with open permissions, so copy the key out of /mnt/c
-install -d -m 700 ~/.ssh
-install -m 600 /mnt/c/Users/<you>/.ssh/oci_lab ~/.ssh/oci_lab
-```
+   ```bash
+   ansible-playbook -i ansible/inventory.ini ansible/playbook.yml
+   ```
 
-Copy `ansible/inventory.ini.example` to `ansible/inventory.ini` (gitignored), set
-the IP from `terraform output -raw public_ip`, then from the repo root:
+To update the app later, edit the files and run the same command. If nothing was edited, it reports `changed=0`.
+Add `--check --diff` to preview changes first.
 
-```bash
-ansible-playbook -i ansible/inventory.ini ansible/playbook.yml
-```
+## 7. Check that it works
 
-Run it again and it should report `changed=0`. To ship an app or config change, edit
-the file and re-run the playbook; the server is updated in place. Add
-`--check --diff` to preview a change first.
+1. **The app answers:** `curl.exe -s http://<public_ip>:8080/health` says `"status":"ok"`.
+2. **The health reporter is sending data.** Log in with `ssh -i $HOME\.ssh\oci_lab opc@<public_ip>`, then run
+   `journalctl -u health-reporter -n 5`. Look for `failed_metrics=0`.
+3. **The alarms are ready.** In the console, go to Monitoring → Alarm definitions. All 5 should say **OK**.
 
-## Troubleshooting
+New permissions can take 5 to 10 minutes to start working.
 
-| Symptom | Fix |
+## If something goes wrong
+
+| Problem | What to do |
 |---|---|
-| `Out of host capacity` | Run `scripts\try_capacity.ps1` from the `terraform` folder. It retries every valid free shape/AD combination until one works. |
-| `400 LimitExceeded` | The free micro shape is only allowed in some ADs. Console → Governance → Limits, Quotas and Usage → search `micro` to see which. |
-| `401 NotAuthenticated` | Fingerprint/key mismatch or wrong `key_file` path in `~/.oci/config`. |
-| `404 NotAuthorizedOrNotFound` on dynamic group | Identity Domains tenancy. Create the DG in the console (see `iam.tf` comment). |
-| curl times out, SSH works | firewalld on VM (`sudo firewall-cmd --list-ports`) or the security list. |
-| `journalctl -u health-reporter` shows 404/NotAuthorized | Policy not active yet (wait 5–10 min) or DG matching rule has the wrong compartment OCID. |
-| `index out of range` on images | Image regex found nothing. Run `oci compute image list -c <compartment> --operating-system "Oracle Linux" --shape <shape>` and adjust the filter. |
+| `Out of host capacity` | No free servers are available right now. From the `terraform` folder, run `powershell -ExecutionPolicy Bypass -File ..\scripts\try_capacity.ps1`. It keeps trying until one is free |
+| `400 LimitExceeded` | The small free server isn't allowed in that data center. Search `micro` under Governance → Limits, Quotas and Usage to see which ones allow it, then change `ad_index` |
+| `401 NotAuthenticated` | Check the fingerprint and `key_file` path in `~/.oci/config` |
+| `404 NotAuthorizedOrNotFound` on the dynamic group | Create the group in the console. See the comment in [`iam.tf`](../terraform/iam.tf) |
+| `index out of range` on images | No matching server image was found. Adjust the image filter in [`compute.tf`](../terraform/compute.tf) |
+| You can log in, but the app's page times out | Port 8080 is blocked. Check `sudo firewall-cmd --list-ports` on the server, then the security list |
+| The health reporter's log shows `404` or `NotAuthorized` | Wait 10 minutes. If it continues, check the compartment OCID |
 
-## Teardown
+## Remove everything
+
+From the `terraform` folder:
 
 ```powershell
 terraform destroy
 ```
-Then check Console → Block Storage → Boot Volumes is empty. The compartment can stay; it costs nothing.
-Oracle can reclaim Always Free compute that sits idle for 7 days.
+
+Then check in the console that Block Storage → Boot Volumes is empty. Oracle may also reclaim free servers that sit
+idle for 7 days.
