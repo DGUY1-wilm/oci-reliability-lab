@@ -45,28 +45,30 @@ change or rebuild.
 
 Full method and raw numbers: [docs/experiments.md](docs/experiments.md).
 
-Run 2026-12-08 on the E2.1.Micro. TTD = injection → alarm FIRING; outage measured externally every 2 s.
+**First session, 2026-12-08.** *Time to detect* is from causing the failure to the alarm
+firing. *Outage* is what users would see, checked from a laptop every 2 seconds. The same
+number means the same test in both tables.
 
-| # | Failure | Detected by | TTD | Outage | Result |
+| # | Test | Detected by | Time to detect | Outage | Result |
 |---|---|---|---|---|---|
-| 1a | SIGKILL app | systemd (self-heal) | n/a | ~3 s, not seen externally | Restarted automatically, no page (intended) |
-| 1b | `systemctl stop` | app-unhealthy alarm | 4 m 18 s | 261 s | Paged; manual `systemctl start` fixed it in 6 s |
-| 2a | Disk to 92% | disk-high alarm | 5 m 21 s | none | Early warning with zero user impact |
-| 2b | Disk to 100% | app-unhealthy alarm | 5 m 10 s | 314 s failing health check | Health check failed (ENOSPC) while `GET /` still returned 200; alarm flapped after recovery |
-| 3 | Remove 8080 ingress rule | **nothing** | not detected | 613 s | **Blind spot:** on-box probe stayed healthy during a full outage |
+| 1a | Crash the app (SIGKILL) | systemd | n/a | ~3 s, not seen from outside | Restarted by itself; no alert, as intended |
+| 1b | Stop the app (`systemctl stop`) | app-unhealthy alarm | 4 m 18 s | 261 s | Alert email sent; healthy 6 s after a person started it |
+| 2a | Fill the disk to 92% | disk-high alarm | 5 m 21 s | none | Early warning before users were affected |
+| 2b | Fill the disk to 100% | app-unhealthy alarm | 5 m 10 s | none for users; health check failed for 314 s | Main page still worked; the alarm fired once more after recovery |
+| 3 | Block port 8080 | **nothing** | not detected | 613 s | **Blind spot:** the check inside the server still said healthy |
 
 ### After moving to Ansible
 
-Re-tested 2026-12-22 (UTC) on a new VM. Details:
+**Second session, 2026-12-22 (UTC),** on a new server set up by Ansible. Details:
 [docs/experiments.md](docs/experiments.md#second-session-ansible-configured-server).
 
-| Test | Result | Outage |
-|---|---|---|
-| Re-run the playbook with no changes | `changed=0` in 1 m 23 s | none |
-| Ship version 1.1.0 in place | Only the unit file changed and the app restarted | ~7 s |
-| Reboot the VM | App and monitoring came back on their own | 181 s |
-| SIGKILL app | Restarted in ~3 s, no page | not seen externally |
-| `systemctl stop` | app-unhealthy fired after ~5 m 45 s; healthy 2 s after start | 349 s |
+| # | Test | Detected by | Time to detect | Outage | Result |
+|---|---|---|---|---|---|
+| 1a | Crash the app (SIGKILL) | systemd | n/a | ~3 s, not seen from outside | Restarted by itself; no alert, as intended |
+| 1b | Stop the app (`systemctl stop`) | app-unhealthy alarm | ~5 m 45 s | 349 s | Alarm fired; healthy 2 s after it was started again |
+| 4 | Reboot the server | **nothing** | not detected | 181 s | App and monitoring came back by themselves |
+| 5 | Update the app to version 1.1.0 | n/a (planned) | n/a | ~7 s | Updated in place, without rebuilding the server |
+| 6 | Run Ansible again with no edits | n/a (planned) | n/a | none | Nothing changed (`changed=0`); took 1 m 23 s |
 
 ### Alert evidence
 
