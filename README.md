@@ -17,9 +17,6 @@ Every result here was measured on a real deployment.
 
 ## Architecture
 
-Interactive version: [docs/architecture.html](docs/architecture.html) steps through each flow and
-failure. GitHub shows it as code, so download it and open it in a browser.
-
 ```
  Laptop ── terraform ──► OCI API (network, VM, IAM, alarms)
         └─ ansible ────► SSH to the VM (packages, app, firewalld, systemd)
