@@ -1,3 +1,4 @@
+# Runs the health check every 60 seconds.
 [Unit]
 Description=Run the health reporter every 60 seconds
 

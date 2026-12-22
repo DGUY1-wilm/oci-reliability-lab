@@ -1,3 +1,4 @@
+# Prints the server's address and other useful info when done.
 output "public_ip" {
   value = oci_core_instance.app.public_ip
 }

@@ -1,0 +1,3 @@
+# Keeps Linux line endings, so files copied to the server never change by accident.
+* text=auto eol=lf
+*.png binary

@@ -1,3 +1,4 @@
+# Tells systemd how to start the app and restart it if it crashes.
 [Unit]
 Description=OCI Reliability Lab web app (gunicorn + Flask)
 After=network-online.target

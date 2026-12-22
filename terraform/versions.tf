@@ -1,3 +1,4 @@
+# Sets which Terraform and Oracle plugin versions to use.
 terraform {
   required_version = ">= 1.5.0"
 

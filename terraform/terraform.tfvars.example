@@ -1,3 +1,5 @@
+# Blank template for your private settings.
+
 # Copy to terraform.tfvars (gitignored) and fill in.
 # OCIDs are identifiers, not secrets, but keep the real file out of git anyway.
 # The API key itself stays in ~/.oci/ and is referenced by ~/.oci/config only.

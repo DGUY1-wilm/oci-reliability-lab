@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Crashes or stops the app on purpose.
+
 # Experiment 1: kill the app process. Run ON the VM:  sudo bash kill_service.sh [crash|stop]
 #   crash (default): SIGKILL every process in the unit. systemd should restart it
 #                    within ~2 s (Restart=always, RestartSec=2).

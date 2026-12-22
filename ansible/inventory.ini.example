@@ -1,3 +1,5 @@
+# Template that tells Ansible which server to connect to.
+
 # Copy to inventory.ini (gitignored) and set the IP from: terraform output -raw public_ip
 [app]
 203.0.113.20

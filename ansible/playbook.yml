@@ -1,3 +1,4 @@
+# Installs the app on the server, starts it, and checks that it works.
 ---
 # Configures the VM that Terraform built. Safe to re-run: a second run with no
 # file changes reports changed=0. App or config edits are applied in place,

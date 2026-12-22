@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Frees the disk space after the disk test.
+
 # Recovery for experiment 2. Run ON the VM:  sudo bash cleanup_disk.sh
 set -euo pipefail
 rm -f /var/tmp/chaos-fill.bin /var/tmp/chaos-fill.bin.tail

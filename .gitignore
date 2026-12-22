@@ -1,3 +1,5 @@
+# Lists private and temporary files to keep off GitHub.
+
 # ---- Terraform ----
 .terraform/
 *.tfstate

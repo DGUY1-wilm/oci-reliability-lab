@@ -1,3 +1,4 @@
+# Lists the settings you can change, with safe limits.
 variable "tenancy_ocid" {
   description = "Tenancy OCID (root compartment). Used for availability domains, IAM, and the budget."
   type        = string

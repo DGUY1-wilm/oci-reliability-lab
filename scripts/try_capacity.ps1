@@ -1,3 +1,5 @@
+# Keeps trying until Oracle has a free server available.
+
 # Keeps trying every Always Free shape/AD combination until one has capacity.
 #
 # Run from the terraform folder:

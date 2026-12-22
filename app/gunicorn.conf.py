@@ -1,3 +1,5 @@
+# Settings for the program that runs the web app.
+
 # Gunicorn settings live here (not in the systemd unit) because systemd treats
 # '%' as a specifier, which would mangle the access log format.
 bind = "0.0.0.0:8080"

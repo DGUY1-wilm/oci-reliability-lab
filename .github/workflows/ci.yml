@@ -1,3 +1,4 @@
+# Checks the code automatically on every push.
 name: ci
 
 on:

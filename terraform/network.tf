@@ -1,3 +1,4 @@
+# Builds the private network and its firewall rules.
 locals {
   app_port = 8080
   vcn_cidr = "10.0.0.0/16"

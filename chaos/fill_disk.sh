@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Fills the disk on purpose.
+
 # Experiment 2: fill the filesystem that holds the app's data dir.
 # Run ON the VM:  sudo bash fill_disk.sh [TARGET_PCT]
 #   92  (default) -> crosses the 90% disk alarm, app should stay healthy

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Checks the app from outside and records when it goes down.
 """External, user's-eye-view watcher. Run on your laptop during experiments.
 
 Polls a URL every --interval seconds, prints UP/DOWN transitions with UTC

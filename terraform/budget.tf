@@ -1,3 +1,5 @@
+# Emails you if the project ever costs money.
+
 # Cost guardrail. Everything in this lab is Always Free, so ANY actual spend
 # in the compartment means something is misconfigured. Budgets are free.
 # Note: budget data refreshes periodically (not real time), so this is a

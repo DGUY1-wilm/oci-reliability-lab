@@ -1,3 +1,4 @@
+# The web app: a main page and a health check page.
 """OCI Reliability Lab - a deliberately small web service.
 
 GET /        appends a visit record to local disk and returns JSON.

@@ -1,3 +1,5 @@
+# Lets the server send metrics without storing any keys.
+
 # The instance publishes custom metrics (app_health, app_latency_ms,
 # disk_used_pct) using an INSTANCE PRINCIPAL, so no API key ever lives on the VM.
 #

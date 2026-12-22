@@ -1,3 +1,4 @@
+# Creates the 5 alarms and the email alerts.
 locals {
   runbook_url = "https://github.com/DGUY1-wilm/oci-reliability-lab/blob/main/docs/runbook.md"
 }

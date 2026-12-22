@@ -1,3 +1,4 @@
+# Lists the extra Ansible add-on this project needs.
 ---
 collections:
   - name: ansible.posix

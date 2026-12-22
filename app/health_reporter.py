@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Checks the app's health and sends the results to Oracle.
 """Probe the local app once and publish custom metrics to OCI Monitoring.
 
 Run every 60 s by health-reporter.timer. Authenticates with an INSTANCE
